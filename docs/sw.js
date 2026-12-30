@@ -1,5 +1,5 @@
 // Verhoog VERSION bij elke wijziging in docs/, anders blijft een geïnstalleerde app de oude bestanden tonen.
-const VERSION = 'hydro-5';
+const VERSION = 'hydro-7';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'logic.js', 'reminders.js', 'nunito.woff2', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -22,14 +22,16 @@ async function reminderText() {
   const total = s.day === day ? s.total : 0;
   const min = now.getHours() * 60 + now.getMinutes();
   const due = s.plan.reduce((a, p) => (p.min <= min + 5 ? p.due : a), 0), short = due - total;
-  const status = `${nl(total)} van ${nl(s.goal)} ml gedronken.`;
-  if (short <= 0) return `${status} Je ligt op schema.`;
+  const status = `${nl(total)} van ${nl(s.goal)} ml gedronken`;
+  if (short <= 0) return ['Je ligt op schema', `${status}.`];
   // Nooit meer dan een halve liter in een keer aanraden, ook niet als je ver achterloopt.
-  return short > 500 ? `${status} Begin met ongeveer 500 ml.` : `${status} Drink nu ongeveer ${nl(Math.ceil(short / 50) * 50)} ml, dan lig je op schema.`;
+  if (short > 500) return ['Drink ongeveer 500 ml', `${status}, je loopt wat achter.`];
+  return [`Drink ongeveer ${nl(Math.ceil(short / 50) * 50)} ml`, `${status}, daarna lig je op schema.`];
 }
+// iOS zet zelf "from Hydro" tussen titel en tekst; dat is niet weg te halen. Daarom staat het belangrijkste in de titel.
 self.addEventListener('push', (e) => {
-  e.waitUntil(reminderText().catch(() => 'Neem een glas en houd je dagdoel bij.')
-    .then((body) => self.registration.showNotification('Tijd om te drinken', { body, tag: 'drinken', icon: 'icons/icon-192.png', lang: 'nl' })));
+  e.waitUntil(reminderText().catch(() => ['Tijd om te drinken', 'Neem een glas en houd je dagdoel bij.'])
+    .then(([title, body]) => self.registration.showNotification(title, { body, tag: 'drinken', icon: 'icons/icon-192.png', lang: 'nl' })));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

@@ -82,9 +82,9 @@ export function monthStats(days) {
   };
 }
 
-// Herinneringen: de eerste om 9.00 uur, de laatste om 19.30 uur zodat je niet vlak voor de nacht nog veel drinkt.
+// Herinneringen: de eerste om 9.00 uur, de laatste om 23.00 uur.
 // Per moment ongeveer een glas van 250 ml. `due` is hoeveel je na dat moment gedronken wilt hebben.
-export const REMIND = { first: 9 * 60, last: 19 * 60 + 30, glass: 250, min: 4, max: 12, rest: 30, days: 14 };
+export const REMIND = { first: 9 * 60, last: 23 * 60, glass: 250, min: 4, max: 12, rest: 30, days: 14 };
 export function reminderPlan(goal) {
   const n = Math.max(REMIND.min, Math.min(REMIND.max, Math.round(goal / REMIND.glass)));
   return Array.from({ length: n }, (_, i) => ({
