@@ -1,5 +1,5 @@
 // Verhoog VERSION bij elke wijziging in docs/, anders blijft een geïnstalleerde app de oude bestanden tonen.
-const VERSION = 'hydro-4';
+const VERSION = 'hydro-5';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'logic.js', 'reminders.js', 'nunito.woff2', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

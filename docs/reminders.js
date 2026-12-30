@@ -4,7 +4,7 @@ import * as L from './logic.js';
 
 // Webadres van de Cloudflare Worker, zonder schuine streep aan het eind. Leeg: herinneringen zijn niet te zien in de app.
 // Zet hetzelfde adres in index.html bij connect-src, anders blokkeert de browser het.
-const SERVER = '';
+const SERVER = 'https://hydro-reminders.frankapps.workers.dev';
 const KEY = 'hydro-meldingen'; // { id, jwk }; hoort bij dit toestel en zit daarom niet in de back-up
 
 export const available = SERVER !== '';

@@ -1,5 +1,5 @@
 {
-  "name": "hydro-herinneringen",
+  "name": "hydro-reminders",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
