@@ -49,3 +49,21 @@ test('ongeldige back-ups worden geweigerd', () => {
   for (const b of bad) assert.throws(() => L.parseData(JSON.stringify(b)));
   assert.throws(() => L.parseData('geen json'));
 });
+test('herinneringen lopen van 9.00 tot 19.30 en tellen op tot het doel', () => {
+  const p = L.reminderPlan(2000);
+  assert.deepEqual(p.map((x) => x.min / 60), [9, 10.5, 12, 13.5, 15, 16.5, 18, 19.5]);
+  assert.deepEqual(p.map((x) => x.due), [250, 500, 750, 1000, 1250, 1500, 1750, 2000]);
+  for (let g = L.GOAL.min; g <= L.GOAL.max; g += L.GOAL.step) {
+    const q = L.reminderPlan(g);
+    assert.equal(q[0].min, 540); assert.equal(q.at(-1).min, 1170); assert.equal(q.at(-1).due, g);
+  }
+});
+test('herinneringen slaan over wat je al gedronken hebt', () => {
+  const now = new Date(2026, 11, 13, 11, 0), at = (h, m) => new Date(2026, 11, 13, h, m).getTime();
+  const d = L.withGoal(L.emptyData(), '2026-12-10', 2000), left = (log) => L.reminderTimes({ ...d, log }, now, 1);
+  assert.equal(left([])[0], at(12, 0));
+  assert.equal(left([entry('2026-12-13', 750)])[0], at(13, 30));
+  assert.equal(left([entry('2026-12-13', 100, 'Water', '11:45')])[0], at(13, 30)); // net gedronken
+  assert.equal(left([entry('2026-12-13', 2000)]).length, 0);
+  assert.equal(L.reminderTimes({ ...d, log: [entry('2026-12-13', 2000)] }, now, 2).length, 8); // morgen weer gewoon
+});

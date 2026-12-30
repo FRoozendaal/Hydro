@@ -82,6 +82,34 @@ export function monthStats(days) {
   };
 }
 
+// Herinneringen: de eerste om 9.00 uur, de laatste om 19.30 uur zodat je niet vlak voor de nacht nog veel drinkt.
+// Per moment ongeveer een glas van 250 ml. `due` is hoeveel je na dat moment gedronken wilt hebben.
+export const REMIND = { first: 9 * 60, last: 19 * 60 + 30, glass: 250, min: 4, max: 12, rest: 30, days: 14 };
+export function reminderPlan(goal) {
+  const n = Math.max(REMIND.min, Math.min(REMIND.max, Math.round(goal / REMIND.glass)));
+  return Array.from({ length: n }, (_, i) => ({
+    min: Math.round((REMIND.first + (i * (REMIND.last - REMIND.first)) / (n - 1)) / 5) * 5,
+    due: Math.round((goal * (i + 1)) / n),
+  }));
+}
+// Tijdstippen (ms) voor de komende dagen. Vandaag vallen momenten weg waarvoor je al genoeg hebt gedronken,
+// en momenten binnen een half uur na je laatste drankje.
+export function reminderTimes(data, now, days = REMIND.days) {
+  const today = dayKey(now), entries = dayEntries(data, today), total = entries.reduce((a, e) => a + e.ml, 0);
+  const lastMin = entries.reduce((a, e) => Math.max(a, Number(e.t.slice(0, 2)) * 60 + Number(e.t.slice(3))), -Infinity);
+  const out = [];
+  for (let i = 0; i < days; i++) {
+    const day = shiftDay(today, i), d = toDate(day);
+    for (const p of reminderPlan(goalOn(data, day))) {
+      const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, p.min).getTime();
+      if (at <= now.getTime()) continue;
+      if (i === 0 && (total >= p.due || (p.min >= lastMin && p.min - lastMin < REMIND.rest))) continue;
+      out.push(at);
+    }
+  }
+  return out;
+}
+
 const isDay = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && dayKey(toDate(s)) === s;
 const isTime = (s) => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 const isColor = (s) => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s);

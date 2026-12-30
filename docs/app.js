@@ -1,4 +1,5 @@
 import * as L from './logic.js';
+import * as R from './reminders.js';
 
 const KEY = 'hydro-v1';
 const $ = (id) => document.getElementById(id);
@@ -36,6 +37,7 @@ function save(next) {
     return false;
   }
   data = next;
+  R.sync(data);
   return true;
 }
 
@@ -124,12 +126,24 @@ function viewSettings() {
   const rows = (list, act, art, label) => list.map((x, i) => `<div class="item">${art(x)}<span>${esc(label(x))}</span><button data-act="${act}" data-arg="${i}" aria-label="${esc(label(x))} verwijderen" ${list.length < 2 ? 'disabled' : ''}>Verwijder</button></div>`).join('');
   return `<h1>Instellen</h1>
     <div class="card"><h2>Mijn dagdoel</h2>${stepper()}<p class="soft">Een nieuw doel geldt vanaf vandaag. Eerdere dagen houden hun oude doel.</p></div>
+    ${R.available ? reminderCard() : ''}
     <div class="card"><h2>Mijn dranken</h2>${rows(data.drinks, 'del-drink', (d) => `<i class="dot" style="background:${d.color}"></i>`, (d) => d.name)}<button class="second" data-act="new-drink">Eigen drank toevoegen</button></div>
     <div class="card"><h2>Mijn glazen</h2>${rows(data.sizes, 'del-size', (s) => glass(s, '#257de0', 26), ml)}<button class="second" data-act="new-size">Eigen glas toevoegen</button></div>
     <div class="card"><h2>Back-up</h2><p class="soft">Je gegevens staan alleen op dit toestel. Maak af en toe een back-up en bewaar die in Bestanden of iCloud Drive.</p>
       <p class="soft"><b>${data.backupAt ? `Laatste back-up: ${fmt(data.backupAt, { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Nog geen back-up gemaakt'}</b></p>
       <button class="second" data-act="backup">Back-up maken</button><button class="second" data-act="restore">Back-up terugzetten</button></div>
     ${standalone() ? '' : `<div class="card"><h2>Op je beginscherm</h2>${installSteps()}</div>`}`;
+}
+const clock = (min) => `${Math.floor(min / 60)}.${String(min % 60).padStart(2, '0')}`;
+function reminderCard() {
+  const plan = L.reminderPlan(L.goalOn(data, today())), on = R.isOn();
+  let body;
+  if (!R.supported()) body = standalone() ? '<p class="soft">Dit toestel ondersteunt geen meldingen. Op een iPhone heb je iOS 16.4 of nieuwer nodig.</p>' : '<p class="soft">Meldingen werken alleen in de app op je beginscherm.</p>';
+  else if (R.blocked()) body = '<p class="soft">Meldingen staan uit voor Hydro. Zet ze aan in de app Instellingen van je iPhone, bij Meldingen, en open Hydro opnieuw.</p>';
+  else body = `<button class="second" data-act="remind" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Even geduld' : on ? 'Herinneringen uitzetten' : 'Herinneringen aanzetten'}</button>`;
+  return `<div class="card"><h2>Herinneringen</h2>
+    <p class="soft">${plan.length} momenten per dag van ongeveer ${ml(Math.round(plan[0].due / 10) * 10)}: ${plan.map((p) => clock(p.min)).join(', ')} uur.</p>
+    <p class="soft">Heb je al genoeg gedronken, dan sla ik een moment over. Je drankjes blijven op je iPhone; alleen de tijden en het meldingsadres van je iPhone gaan naar de meldingsdienst.</p>${body}</div>`;
 }
 const installSteps = () => `<ol><li>Open deze pagina in Safari.</li><li>Tik op de deelknop.</li><li>Kies <b>Zet op beginscherm</b>.</li><li>Open de app daarna altijd via het pictogram.</li></ol>`;
 
@@ -258,6 +272,15 @@ const ACTS = {
   'del-drink': (a) => { const before = data, d = data.drinks[a]; if (save({ ...data, drinks: data.drinks.filter((x) => x !== d) })) { render(); toast(`${d.name} verwijderd`, before); } },
   'del-size': (a) => { const before = data, s = data.sizes[a]; if (save({ ...data, sizes: data.sizes.filter((x) => x !== s) })) { render(); toast(`Glas van ${ml(s)} verwijderd`, before); } },
   backup, restore,
+  remind: async () => {
+    const on = R.isOn();
+    ui.busy = true;
+    const work = on ? R.turnOff() : R.turnOn(data); // meteen starten: iOS vraagt alleen toestemming direct na een tik
+    render();
+    const ok = await work.catch(() => false);
+    ui.busy = false; render();
+    toast(on ? 'Herinneringen staan uit' : ok ? 'Herinneringen staan aan. Je krijgt zo een eerste melding als proef.' : R.blocked() ? 'Hydro mag geen meldingen sturen' : 'Aanzetten is niet gelukt. Heb je internet?');
+  },
   'do-restore': () => { if (save(ui.sheet.data)) { ui.sel = null; ui.month = 0; closeSheet(); toast('Je back-up is teruggezet'); } },
 };
 
@@ -282,9 +305,11 @@ $('sheet').addEventListener('cancel', (e) => { e.preventDefault(); if (ui.sheet?
 const refresh = () => { if (shownDay !== today()) { ui.month = 0; ui.hit = null; hideToast(); render(); } };
 setInterval(refresh, 30000);
 addEventListener('storage', (e) => { if (e.key === KEY) { data = load(); ui.sheet = null; hideToast(); renderSheet(); render(); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {}); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); R.sync(data); navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {}); } });
 
 render();
 if (!data.goals.length) openSheet({ name: 'welcome' });
 if (loadError) toast('Je gegevens konden niet worden gelezen. Zet bij Instellen een back-up terug.');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+R.sync(data);
+addEventListener('online', () => R.sync(data));
