@@ -84,6 +84,7 @@ button:disabled { cursor: default; }
 .stepper { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 .stepper b { font-size: 34px; font-weight: 900; }
 .stepper button { width: 52px; height: 52px; border-radius: 16px; }
+.stepper + .second { margin-top: 12px; }
 .item { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--line); }
 .item > span { flex: 1 1 0; font-weight: 700; overflow-wrap: anywhere; }
 .item > button { min-height: 44px; color: var(--soft); font-size: 14px; font-weight: 700; }

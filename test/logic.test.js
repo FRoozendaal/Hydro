@@ -49,6 +49,12 @@ test('ongeldige back-ups worden geweigerd', () => {
   for (const b of bad) assert.throws(() => L.parseData(JSON.stringify(b)));
   assert.throws(() => L.parseData('geen json'));
 });
+test('een zelf gekozen doel zoals 2250 blijft precies staan', () => {
+  const d = L.withGoal(L.emptyData(), '2026-12-10', 2250);
+  assert.equal(L.goalOn(d, '2026-12-10'), 2250);
+  assert.equal(L.parseData(JSON.stringify(d)).goals[0].ml, 2250);
+  assert.equal(L.reminderPlan(2250).at(-1).due, 2250);
+});
 test('herinneringen lopen van 9.00 tot 23.00 en tellen op tot het doel', () => {
   const p = L.reminderPlan(2000);
   assert.deepEqual(p.map((x) => x.min / 60), [9, 11, 13, 15, 17, 19, 21, 23]);
