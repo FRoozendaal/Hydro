@@ -304,6 +304,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && ['name', 'ml', 'goal-ml'].includes(e.target.id)) { e.preventDefault(); $('ok').click(); } }); // anders tikt Enter ook de knop aan die daarna de focus krijgt
 $('sheet').addEventListener('cancel', (e) => { e.preventDefault(); if (ui.sheet?.name !== 'welcome') closeSheet(); });
+document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false }); // iOS negeert soms het zoomverbod in de viewport
 
 // Nieuwe dag, of gegevens gewijzigd in een ander tabblad
 const refresh = () => { if (shownDay !== today()) { ui.month = 0; ui.hit = null; hideToast(); render(); } };
