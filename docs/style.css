@@ -99,9 +99,8 @@ nav button[aria-current=page] { color: var(--blue); }
 nav svg, .square svg, .close svg, .stepper svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 
 #toast { position: fixed; left: 50%; bottom: calc(var(--nav) + 12px); width: min(448px, calc(100% - 32px)); transform: translateX(-50%); }
-#toast div { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 6px 6px 16px; border-radius: 18px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 700; }
+#toast div { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 16px; border-radius: 18px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 700; }
 #toast span { flex: 1 1 0; overflow-wrap: anywhere; }
-#toast button { flex: none; min-height: 44px; padding: 0 12px; border-radius: 13px; background: #ffcf3f; color: var(--ink); font-size: 14px; font-weight: 800; }
 
 dialog { position: fixed; inset: auto 0 0; width: 100%; max-width: 480px; max-height: 92dvh; margin: 0 auto; padding: 18px 20px calc(24px + var(--bottom)); border: 0; border-radius: 28px 28px 0 0; background: #fff; color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
 dialog::backdrop { background: rgb(11 37 69 / .55); }
@@ -127,3 +126,18 @@ input[type=file] { display: none; }
 ol { margin: 8px 0 0; padding-left: 22px; }
 li { margin-top: 6px; }
 #sheet-title:focus { outline: 0; }
+
+/* Bevestiging, nagebouwd naar de standaardmelding van iOS */
+#confirm { inset: 0; width: 270px; height: fit-content; margin: auto; padding: 0; border-radius: 14px; background: #f5f5f7; color: #000; font: 400 13px/1.3 -apple-system, system-ui, sans-serif; text-align: center; overflow: hidden; }
+#confirm[open] { animation: confirm-in .2s ease-out; }
+#confirm::backdrop { background: rgb(0 0 0 / .3); }
+#confirm h2 { padding: 19px 16px 0; font-size: 17px; font-weight: 600; outline: 0; }
+#confirm p { margin: 3px 0 0; padding: 0 16px 19px; overflow-wrap: anywhere; }
+#confirm div { display: flex; border-top: 1px solid #c9c9cd; }
+#confirm button { flex: 1 1 0; min-height: 44px; font-size: 17px; color: #007aff; }
+#confirm button:first-child { font-weight: 600; }
+#confirm button + button { border-left: 1px solid #c9c9cd; color: #ff3b30; }
+#confirm button:active { background: #e2e2e6; }
+#confirm button:focus-visible { outline-offset: -3px; }
+@keyframes confirm-in { from { opacity: 0; transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { #confirm[open] { animation: none; } }
