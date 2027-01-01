@@ -119,7 +119,7 @@ function viewCharts() {
 
 const stepper = () => {
   const g = L.goalOn(data, today());
-  return `<div class="stepper"><button class="square" data-act="goal" data-arg="-1" aria-label="100 ml minder" ${g <= L.GOAL.min ? 'disabled' : ''}>${icon('M4 11h14')}</button><b aria-live="polite">${ml(g)}</b><button class="square" data-act="goal" data-arg="1" aria-label="100 ml meer" ${g >= L.GOAL.max ? 'disabled' : ''}>${icon('M4 11h14M11 4v14')}</button></div>`;
+  return `<div class="stepper"><button class="square" data-act="goal" data-arg="-1" aria-label="100 ml minder" ${g <= L.GOAL.min ? 'disabled' : ''}>${icon('M4 11h14')}</button><b aria-live="polite">${ml(g)}</b><button class="square" data-act="goal" data-arg="1" aria-label="100 ml meer" ${g >= L.GOAL.max ? 'disabled' : ''}>${icon('M4 11h14M11 4v14')}</button></div><button class="second" data-act="own-goal">Zelf een doel invullen</button>`;
 };
 
 function viewSettings() {
@@ -161,6 +161,7 @@ const SHEETS = {
   },
   drink: () => ['Eigen drank', `<label for="name">Naam</label><input id="name" type="text" maxlength="${L.NAME_MAX}" autocomplete="off" placeholder="Bijvoorbeeld thee"><p class="soft" id="hint"></p><h3 class="gap">Kleur in de ring</h3><div class="swatches">${L.COLORS.map(([n, c]) => `<button data-act="color" data-arg="${c}" aria-label="${n}" aria-pressed="${ui.sheet.color === c}" style="background:${c}"></button>`).join('')}</div><button class="main gap" id="ok" data-act="save-drink" disabled>Drank bewaren</button>`],
   size: () => ['Eigen glas', `<label for="ml">Inhoud in ml</label><input id="ml" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="Bijvoorbeeld 300"><p class="soft" id="hint">Tussen ${L.SIZE.min} en ${nl(L.SIZE.max)} ml.</p><button class="main gap" id="ok" data-act="save-size" disabled>Glas bewaren</button>`],
+  goal: () => ['Mijn dagdoel', `<label for="goal-ml">Doel per dag in ml</label><input id="goal-ml" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="Bijvoorbeeld 2250"><p class="soft">Tussen ${nl(L.GOAL.min)} en ${nl(L.GOAL.max)} ml.</p><button class="main gap" id="ok" data-act="save-goal" disabled>Doel bewaren</button>`],
   restore: () => { const d = ui.sheet.data; return ['Back-up terugzetten', `<p>In deze back-up: ${count(d.log.length)}${d.log.length ? `, van ${fmt(L.firstDay(d), { day: 'numeric', month: 'long', year: 'numeric' })} tot en met ${fmt(d.log.reduce((a, e) => (e.day > a ? e.day : a), ''), { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.</p><p><b>Dit vervangt alles wat nu in de app staat</b> (${count(data.log.length)}).</p><div class="row gap"><button class="second" data-act="close">Annuleren</button><button class="main" data-act="do-restore">Terugzetten</button></div>`]; },
 };
 
@@ -198,20 +199,20 @@ function toast(text, undo = null) {
 // ---- Handelingen ----
 const newId = () => data.log.reduce((a, e) => Math.max(a, e.id), 0) + 1;
 function addEntry(drink, size) {
-  const before = data, day = selDay();
+  const day = selDay();
   const e = { id: newId(), day, t: day === today() ? L.timeKey(new Date()) : '12:00', name: drink.name, color: drink.color, ml: size };
   if (!save({ ...data, log: [...data.log, e], last: { name: drink.name, ml: size } })) return;
   ui.sheet = null; ui.drink = drink.name;
   renderSheet(); render(); scrollTo(0, 0);
-  toast(`${ml(size)} ${drink.name.toLowerCase()} toegevoegd`, before);
+  toast(`${ml(size)} ${drink.name.toLowerCase()} toegevoegd`);
 }
 function change(patch) {
   save({ ...data, log: data.log.map((e) => (e.id === ui.sheet.edit ? { ...e, ...patch } : e)) });
 }
 const typedName = () => $('name').value.trim().replace(/\s+/g, ' ');
-const typedMl = () => (/^\d+$/.test($('ml').value.trim()) ? Number($('ml').value) : NaN);
+const typedMl = (id = 'ml') => (/^\d+$/.test($(id).value.trim()) ? Number($(id).value) : NaN);
 const nameTaken = (n) => data.drinks.some((d) => d.name.toLowerCase() === n.toLowerCase());
-const mlOk = (n) => n >= L.SIZE.min && n <= L.SIZE.max;
+const mlOk = (n, range = L.SIZE) => n >= range.min && n <= range.max;
 
 async function backup() {
   const day = today(), next = { ...data, backupAt: day };
@@ -258,6 +259,8 @@ const ACTS = {
   undo: () => { const b = undoData; hideToast(); if (b && save(b)) render(); },
   close: closeSheet,
   goal: (a) => { const t = today(); if (save(L.withGoal(data, t, L.goalOn(data, t) + Number(a) * L.GOAL.step))) { if (ui.sheet) renderSheet(); render(); } },
+  'own-goal': () => openSheet({ name: 'goal', back: ui.sheet }),
+  'save-goal': () => { const n = typedMl('goal-ml'); if (mlOk(n, L.GOAL) && save(L.withGoal(data, today(), n))) closeSheet(); },
   start: () => { const t = today(); if (save(L.withGoal(data, t, L.goalOn(data, t)))) closeSheet(); navigator.storage?.persist?.().catch(() => {}); },
   'new-drink': () => openSheet({ name: 'drink', color: L.COLORS.find(([, c]) => !data.drinks.some((d) => d.color === c))?.[1] ?? L.COLORS[0][1], back: ui.sheet }),
   'new-size': () => openSheet({ name: 'size', back: ui.sheet }),
@@ -296,9 +299,10 @@ document.addEventListener('click', (e) => {
 document.addEventListener('input', (e) => {
   if (e.target.id === 'name') { const n = typedName(), dup = nameTaken(n); $('ok').disabled = !n || dup; $('hint').textContent = dup ? 'Deze drank heb je al.' : ''; }
   if (e.target.id === 'ml') { const n = typedMl(), dup = data.sizes.includes(n); $('ok').disabled = !mlOk(n) || dup; $('hint').textContent = dup ? 'Dit glas heb je al.' : `Tussen ${L.SIZE.min} en ${nl(L.SIZE.max)} ml.`; }
+  if (e.target.id === 'goal-ml') $('ok').disabled = !mlOk(typedMl('goal-ml'), L.GOAL);
   if (e.target.id === 'time' && e.target.value) change({ t: e.target.value.slice(0, 5) });
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && ['name', 'ml'].includes(e.target.id)) $('ok').click(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && ['name', 'ml', 'goal-ml'].includes(e.target.id)) { e.preventDefault(); $('ok').click(); } }); // anders tikt Enter ook de knop aan die daarna de focus krijgt
 $('sheet').addEventListener('cancel', (e) => { e.preventDefault(); if (ui.sheet?.name !== 'welcome') closeSheet(); });
 
 // Nieuwe dag, of gegevens gewijzigd in een ander tabblad
