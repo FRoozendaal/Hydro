@@ -16,7 +16,7 @@ let data = load();
 // sel = null betekent vandaag, zodat de app na middernacht vanzelf op de nieuwe dag staat
 const ui = { tab: 'vandaag', sel: null, mode: 'dag', month: 0, hit: null, sheet: null };
 let shownDay = today();
-let toastTimer, undoData = null;
+let toastTimer;
 
 function load() {
   try {
@@ -188,11 +188,19 @@ function renderSheet(fresh) {
 function openSheet(sheet) { ui.sheet = sheet; hideToast(); renderSheet(true); }
 function closeSheet() { const back = ui.sheet?.back ?? null; ui.sheet = back; renderSheet(true); if (!back) render(); }
 
-function hideToast() { clearTimeout(toastTimer); undoData = null; $('toast').innerHTML = ''; }
-function toast(text, undo = null) {
+// Vraag in de stijl van een iOS-melding, boven een eventueel open paneel. Alleen de knoppen (of Escape) sluiten hem, net als op iOS.
+let onConfirm = null;
+function askDelete(title, what, action) {
+  onConfirm = action;
+  const el = $('confirm');
+  el.innerHTML = `<h2 id="confirm-title" tabindex="-1" autofocus>${esc(title)}</h2><p id="confirm-text">Weet je zeker dat je ${esc(what)} wilt verwijderen?</p><div><button data-act="confirm-no">Annuleer</button><button data-act="confirm-yes">Verwijder</button></div>`;
+  if (!el.open) el.showModal();
+}
+
+function hideToast() { clearTimeout(toastTimer); $('toast').innerHTML = ''; }
+function toast(text) {
   hideToast();
-  undoData = undo;
-  $('toast').innerHTML = `<div><span>${esc(text)}</span>${undo ? '<button data-act="undo">Ongedaan maken</button>' : ''}</div>`;
+  $('toast').innerHTML = `<div><span>${esc(text)}</span></div>`;
   toastTimer = setTimeout(hideToast, 7000);
 }
 
@@ -255,8 +263,12 @@ const ACTS = {
   edit: (a) => openSheet({ name: 'pick', edit: Number(a) }),
   chip: (a) => { const d = data.drinks.find((x) => x.name === a); if (ui.sheet.edit) change({ name: d.name, color: d.color }); else ui.drink = d.name; renderSheet(); },
   tile: (a) => { if (ui.sheet.edit) { change({ ml: Number(a) }); renderSheet(); } else addEntry(currentDrink(), Number(a)); },
-  remove: () => { const before = data; if (!save({ ...data, log: data.log.filter((e) => e.id !== ui.sheet.edit) })) return; closeSheet(); toast('Drankje verwijderd', before); },
-  undo: () => { const b = undoData; hideToast(); if (b && save(b)) render(); },
+  remove: () => {
+    const e = data.log.find((x) => x.id === ui.sheet.edit);
+    askDelete('Drankje verwijderen?', `${ml(e.ml)} ${e.name.toLowerCase()} van ${e.t} uur`, () => { if (save({ ...data, log: data.log.filter((x) => x.id !== e.id) })) closeSheet(); });
+  },
+  'confirm-no': () => $('confirm').close(),
+  'confirm-yes': () => { $('confirm').close(); onConfirm(); },
   close: closeSheet,
   goal: (a) => { const t = today(); if (save(L.withGoal(data, t, L.goalOn(data, t) + Number(a) * L.GOAL.step))) { if (ui.sheet) renderSheet(); render(); } },
   'own-goal': () => openSheet({ name: 'goal', back: ui.sheet }),
@@ -272,8 +284,8 @@ const ACTS = {
     if (back) ACTS.chip(name);
   },
   'save-size': () => { const n = typedMl(); if (!mlOk(n) || data.sizes.includes(n)) return; if (save({ ...data, sizes: [...data.sizes, n].sort((a, b) => a - b) })) closeSheet(); },
-  'del-drink': (a) => { const before = data, d = data.drinks[a]; if (save({ ...data, drinks: data.drinks.filter((x) => x !== d) })) { render(); toast(`${d.name} verwijderd`, before); } },
-  'del-size': (a) => { const before = data, s = data.sizes[a]; if (save({ ...data, sizes: data.sizes.filter((x) => x !== s) })) { render(); toast(`Glas van ${ml(s)} verwijderd`, before); } },
+  'del-drink': (a) => { const d = data.drinks[a]; askDelete('Drank verwijderen?', d.name, () => { if (save({ ...data, drinks: data.drinks.filter((x) => x !== d) })) render(); }); },
+  'del-size': (a) => { const s = data.sizes[a]; askDelete('Glas verwijderen?', `het glas van ${ml(s)}`, () => { if (save({ ...data, sizes: data.sizes.filter((x) => x !== s) })) render(); }); },
   backup, restore,
   remind: async () => {
     const on = R.isOn();
@@ -309,7 +321,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: 
 // Nieuwe dag, of gegevens gewijzigd in een ander tabblad
 const refresh = () => { if (shownDay !== today()) { ui.month = 0; ui.hit = null; hideToast(); render(); } };
 setInterval(refresh, 30000);
-addEventListener('storage', (e) => { if (e.key === KEY) { data = load(); ui.sheet = null; hideToast(); renderSheet(); render(); } });
+addEventListener('storage', (e) => { if (e.key === KEY) { data = load(); ui.sheet = null; $('confirm').close(); hideToast(); renderSheet(); render(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); R.sync(data); navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {}); } });
 
 render();
